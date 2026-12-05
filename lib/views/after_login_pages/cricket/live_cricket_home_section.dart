@@ -74,7 +74,7 @@ class LiveCricketHomeSection extends StatelessWidget {
 
               // Horizontal Match Cards List (Matching reference card proportions)
               SizedBox(
-                height: 285,
+                height: 310,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),

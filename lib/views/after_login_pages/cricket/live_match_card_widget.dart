@@ -52,19 +52,19 @@ class LiveMatchCardWidget extends StatelessWidget {
                   imageUrl.isNotEmpty
                       ? UniversalImage(
                           url: imageUrl,
-                          height: 180,
+                          height: 160,
                           width: double.infinity,
                           fit: BoxFit.cover,
                         )
                       : Container(
-                          height: 180,
+                          height: 160,
                           color: AppColors.grey800,
                           child: const Center(
                             child: Icon(Icons.sports_cricket, color: Colors.white, size: 40),
                           ),
                         ),
                   Container(
-                    height: 180,
+                    height: 160,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
@@ -122,7 +122,7 @@ class LiveMatchCardWidget extends StatelessWidget {
 
             // Compact Content Area
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

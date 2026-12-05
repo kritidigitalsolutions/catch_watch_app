@@ -378,25 +378,35 @@ class _ShortVideoPlayerScreenState extends State<ShortVideoPlayerScreen> {
       ),
       child: Scaffold(
         backgroundColor: Colors.black,
-        body: PageView.builder(
-        controller: _pageController,
-        scrollDirection: Axis.vertical,
-        itemCount: reels.length,
-        onPageChanged: _onPageChanged,
-        physics: const BouncingScrollPhysics(),
-        itemBuilder: (context, index) {
-          final reel = reels[index];
-          return _ShortVideoPage(
-            key: ValueKey(reel.id),
-            reel: reel,
-            isActive: widget.isVisible && index == _currentIndex,
-            onLike: () => provider.toggleLike(reel.id!, reel: reel),
-            onSave: () => provider.toggleBookmark(reel.id!, reel: reel),
-            onComment: () => _showComments(reel),
-          );
-        },
+        body: RefreshIndicator(
+          color: AppColors.primary,
+          backgroundColor: Colors.white,
+          onRefresh: () async {
+            if (_currentIndex == 0) {
+              await provider.fetchReelsFeed(forceRefresh: true);
+            }
+          },
+          child: PageView.builder(
+            controller: _pageController,
+            scrollDirection: Axis.vertical,
+            itemCount: reels.length,
+            onPageChanged: _onPageChanged,
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            itemBuilder: (context, index) {
+              final reel = reels[index];
+              return _ShortVideoPage(
+                key: ValueKey(reel.id),
+                reel: reel,
+                isActive: widget.isVisible && index == _currentIndex,
+                onLike: () => provider.toggleLike(reel.id!, reel: reel),
+                onSave: () => provider.toggleBookmark(reel.id!, reel: reel),
+                onComment: () => _showComments(reel),
+              );
+            },
+          ),
+        ),
       ),
-    ));
+    );
   }
 }
 
@@ -426,6 +436,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with RouteAware {
   bool _hasStarted = false;
   bool _showPlayIcon = false;
   bool _isYoutube = false;
+  late final CallProvider _callProvider;
   
   // Tracking logic
   late final Stopwatch _watchStopwatch;
@@ -439,11 +450,12 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with RouteAware {
   void initState() {
     super.initState();
     _watchStopwatch = Stopwatch();
+    _callProvider = context.read<CallProvider>();
     _initializeVideo();
     
     // Listen for call status changes
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<CallProvider>().addListener(_callListener);
+      _callProvider.addListener(_callListener);
     });
   }
 
@@ -525,7 +537,8 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with RouteAware {
       if (!mounted) return;
       setState(() {});
       _syncPlayback();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Video initialization error for URL $videoUrl: $e');
       if (mounted) setState(() {});
     }
   }
@@ -708,7 +721,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with RouteAware {
 
   @override
   void dispose() {
-    context.read<CallProvider>().removeListener(_callListener);
+    _callProvider.removeListener(_callListener);
     _controller?.removeListener(_videoListener);
     _controller?.dispose();
     _ytController?.dispose();
