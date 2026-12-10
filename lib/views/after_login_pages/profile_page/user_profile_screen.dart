@@ -563,68 +563,76 @@ class _ExpandedHeader extends StatelessWidget {
                       );
                     },
                   )
-                else if (provider.isBlockedBy)
-                  const SizedBox.shrink()
                 else
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Selector<ProfileProvider, bool>(
-                          selector: (_, p) => p.isUserFollowed(user.id!),
-                          builder: (context, isFollowing, _) {
-                            return _actionButton(
-                              context,
-                              isFollowing ? 'Following' : 'Follow',
-                              isFollowing ? Colors.white.withOpacity(0.2) : Colors.white,
-                              isFollowing ? Colors.white : const Color(0xFFFF5F00),
-                              () {
-                                provider.toggleFollow(
-                                  user.id!,
-                                  onSuccess: () {
-                                    final actualFollowing = provider.user?.isFollowing ?? false;
-                                    context.read<ReelsProvider>().updateFollowStatus(
+                  Consumer<UserProfileProvider>(
+                    builder: (context, userProfileProvider, child) {
+                      final u = userProfileProvider.user;
+                      final bool canMessage = (u?.isMutual == true) || (u?.canChat == true);
+
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Selector<ProfileProvider, bool>(
+                              selector: (_, p) => p.isUserFollowed(user.id!),
+                              builder: (context, isFollowing, _) {
+                                return _actionButton(
+                                  context,
+                                  isFollowing ? 'Following' : 'Follow',
+                                  isFollowing ? Colors.white.withOpacity(0.2) : Colors.white,
+                                  isFollowing ? Colors.white : const Color(0xFFFF5F00),
+                                  () {
+                                    provider.toggleFollow(
                                       user.id!,
-                                      actualFollowing,
-                                    );
-                                    context.read<ProfileProvider>().syncFollowStatus(
-                                      user.id!,
-                                      actualFollowing,
+                                      onSuccess: () async {
+                                        final actualFollowing = provider.user?.isFollowing ?? false;
+                                        context.read<ReelsProvider>().updateFollowStatus(
+                                          user.id!,
+                                          actualFollowing,
+                                        );
+                                        context.read<ProfileProvider>().syncFollowStatus(
+                                          user.id!,
+                                          actualFollowing,
+                                        );
+                                        await userProfileProvider.fetchUserProfile(user.username ?? '');
+                                      },
                                     );
                                   },
                                 );
                               },
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _actionButton(
-                          context,
-                          'Message',
-                          Colors.white.withOpacity(0.15),
-                          Colors.white,
-                          () async {
-                            final chatProvider = context.read<ChatProvider>();
-                            final convId = await chatProvider.createConversation(user.id!);
-                            if (convId != null && context.mounted) {
-                              Navigator.push(
+                            ),
+                          ),
+                          if (canMessage) ...[
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _actionButton(
                                 context,
-                                MaterialPageRoute(
-                                  builder: (context) => ChatScreen(
-                                    conversationId: convId,
-                                    partnerId: user.id!,
-                                    name: user.name ?? '',
-                                    username: user.username ?? '',
-                                    image: user.profileImage ?? '',
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                      ),
-                    ],
+                                'Message',
+                                Colors.white.withOpacity(0.15),
+                                Colors.white,
+                                () async {
+                                  final chatProvider = context.read<ChatProvider>();
+                                  final convId = await chatProvider.createConversation(user.id!);
+                                  if (convId != null && context.mounted) {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => ChatScreen(
+                                          conversationId: convId,
+                                          partnerId: user.id!,
+                                          name: user.name ?? '',
+                                          username: user.username ?? '',
+                                          image: user.profileImage ?? '',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
                 const SizedBox(height: 28),
                 Row(

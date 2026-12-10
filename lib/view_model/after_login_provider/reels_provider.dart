@@ -991,11 +991,11 @@ class ReelsProvider extends ChangeNotifier {
         final bool actualFollowing = response['isFollowing'] ?? !wasFollowing;
         _updateLocalFollowState(userId, actualFollowing, reel: reel);
       } else {
-        _rollbackFollow(userId, wasFollowing, reel);
+        _updateLocalFollowState(userId, wasFollowing, reel: reel);
       }
     } catch (e) {
       debugPrint('Error toggling follow: $e');
-      _rollbackFollow(userId, wasFollowing, reel);
+      _updateLocalFollowState(userId, wasFollowing, reel: reel);
     }
   }
 
@@ -1006,13 +1006,22 @@ class ReelsProvider extends ChangeNotifier {
       _followingIds.remove(userId);
     }
 
-    // Apply to all reels by this user in the current list
+    // Apply to all reels by this user in current lists
     for (var r in _reels) {
       if (r.user?.id == userId) {
         r.user?.isFollowing = isFollowing;
       }
     }
-    // Also update the specific reel instance passed from UI
+    for (var r in _feedReels) {
+      if (r.user?.id == userId) {
+        r.user?.isFollowing = isFollowing;
+      }
+    }
+    for (var r in _searchResults) {
+      if (r.user?.id == userId) {
+        r.user?.isFollowing = isFollowing;
+      }
+    }
     if (reel?.user?.id == userId) {
       reel!.user!.isFollowing = isFollowing;
     }
@@ -1021,10 +1030,6 @@ class ReelsProvider extends ChangeNotifier {
 
   void updateFollowStatus(String userId, bool isFollowing) {
     _updateLocalFollowState(userId, isFollowing);
-  }
-
-  void _rollbackFollow(String userId, bool wasFollowing, ReelModel? reel) {
-    _updateLocalFollowState(userId, wasFollowing, reel: reel);
   }
 
   Future<void> recordReelView(String reelId, int duration) async {

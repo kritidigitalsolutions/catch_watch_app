@@ -12,6 +12,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
+import 'package:catch_watch/repository/interaction_repository.dart';
 import 'chat_details_screen.dart';
 import 'media_preview_screen.dart';
 import '../report/report_bottom_sheet.dart';
@@ -65,7 +66,29 @@ class _ChatScreenState extends State<ChatScreen> {
       chatProvider.fetchPinnedMessages(widget.conversationId);
       chatProvider.fetchUserStatus(widget.partnerId);
       chatProvider.fetchBlockedUsers();
+      chatProvider.checkCanChat(widget.partnerId);
     });
+  }
+
+  void _followBack() async {
+    try {
+      final response = await InteractionRepository().followUser(widget.partnerId);
+      if (response != null && response['success'] == true) {
+        if (mounted) {
+          final chatProvider = Provider.of<ChatProvider>(context, listen: false);
+          await chatProvider.checkCanChat(widget.partnerId);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(response['message'] ?? 'Successfully followed user')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to follow: $e')),
+        );
+      }
+    }
   }
 
   @override
@@ -155,6 +178,13 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _handleCall(bool isVideo) {
+    final chatProvider = Provider.of<ChatProvider>(context, listen: false);
+    if (!chatProvider.canChat) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(chatProvider.error ?? 'You can call only when you both follow each other.')),
+      );
+      return;
+    }
     final callProvider = Provider.of<CallProvider>(context, listen: false);
     callProvider.startCall(
       widget.partnerId, 
@@ -1293,6 +1323,47 @@ class _ChatScreenState extends State<ChatScreen> {
                               "Tap to Unblock",
                               style: text14(color: AppColors.primary, fontWeight: FontWeight.bold),
                             ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              final bool canChat = chatProvider.canChat;
+              if (!canChat) {
+                final bool followsYou = chatProvider.followsYou;
+                final bool isFollowing = chatProvider.isFollowing;
+                final String noticeText = chatProvider.error ?? "You can chat only when you both follow each other.";
+
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[50],
+                    border: Border(top: BorderSide(color: Colors.grey[200]!)),
+                  ),
+                  child: SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          noticeText,
+                          textAlign: TextAlign.center,
+                          style: text14(color: Colors.red[700] ?? Colors.red, fontWeight: FontWeight.bold),
+                        ),
+                        if (followsYou && !isFollowing) ...[
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: _followBack,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                            ),
+                            child: const Text('Follow Back'),
                           ),
                         ],
                       ],

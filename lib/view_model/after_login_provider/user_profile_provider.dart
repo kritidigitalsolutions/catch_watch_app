@@ -77,6 +77,10 @@ class UserProfileProvider extends ChangeNotifier {
           newUser.isFollowing = _user!.isFollowing;
         }
 
+        newUser.followsYou = profileResponse['followsYou'] ?? profileResponse['user']?['followsYou'];
+        newUser.isMutual = profileResponse['isMutual'] ?? profileResponse['user']?['isMutual'];
+        newUser.canChat = profileResponse['canChat'] ?? profileResponse['user']?['canChat'];
+
         _user = newUser;
       } else {
         throw Exception(profileResponse['message'] ?? 'Failed to fetch user profile');
@@ -85,12 +89,15 @@ class UserProfileProvider extends ChangeNotifier {
       // 2. Fetch stats by userId if we have it
       if (_user?.id != null) {
         try {
-          // Also fetch follow status explicitly if it was null
-          if (_user!.isFollowing == null) {
+          // Also fetch follow status explicitly if it was null or mutual/canChat is null
+          if (_user!.isFollowing == null || _user!.isMutual == null) {
             final followStatusUrl = AppUrl.getFollowStatus(_user!.id!);
             final followResponse = await _apiService.getApi(followStatusUrl);
             if (followResponse['success'] == true) {
               _user!.isFollowing = followResponse['isFollowing'] ?? false;
+              _user!.followsYou = followResponse['followsYou'] ?? _user!.followsYou;
+              _user!.isMutual = followResponse['isMutual'] ?? _user!.isMutual;
+              _user!.canChat = followResponse['canChat'] ?? _user!.canChat;
             }
           }
 
@@ -178,6 +185,22 @@ class UserProfileProvider extends ChangeNotifier {
       if (response['success'] == true) {
         final bool actualFollowing = response['isFollowing'] ?? !wasFollowing;
         _updateLocalFollow(actualFollowing);
+        if (_user != null) {
+          _user!.isMutual = response['isMutual'] ?? _user!.isMutual;
+          _user!.canChat = response['canChat'] ?? _user!.canChat;
+          _user!.followsYou = response['followsYou'] ?? _user!.followsYou;
+        }
+        try {
+          final followStatusUrl = AppUrl.getFollowStatus(userId);
+          final followResponse = await _apiService.getApi(followStatusUrl);
+          if (followResponse['success'] == true) {
+            _user?.isFollowing = followResponse['isFollowing'] ?? _user?.isFollowing;
+            _user?.followsYou = followResponse['followsYou'] ?? _user?.followsYou;
+            _user?.isMutual = followResponse['isMutual'] ?? _user?.isMutual;
+            _user?.canChat = followResponse['canChat'] ?? _user?.canChat;
+            notifyListeners();
+          }
+        } catch (_) {}
         if (onSuccess != null) onSuccess();
       } else {
         _updateLocalFollow(wasFollowing);

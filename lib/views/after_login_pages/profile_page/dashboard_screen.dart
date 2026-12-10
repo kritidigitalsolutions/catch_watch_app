@@ -192,7 +192,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                     const SizedBox(width: 6),
                                     Icon(
                                       Icons.verified_rounded, 
-                                      color: (profileProvider.user?.blueTick == true) ? Colors.blue : Colors.white, 
+                                      color: AppColors.primary, 
                                       size: 18,
                                     ),
                                   ],

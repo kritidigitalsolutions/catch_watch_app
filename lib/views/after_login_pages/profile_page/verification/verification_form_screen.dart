@@ -5,7 +5,6 @@ import 'package:catch_watch/res/app_colors.dart';
 import 'package:catch_watch/services/iap_service.dart';
 import 'package:catch_watch/utils/text_style.dart';
 import 'package:catch_watch/view_model/after_login_provider/profile_provider.dart';
-import 'package:catch_watch/view_model/after_login_provider/subscription_provider.dart';
 import 'package:catch_watch/view_model/after_login_provider/verification_provider.dart';
 import 'package:catch_watch/models/verification_model.dart';
 import 'package:catch_watch/repository/plan_repository.dart';
@@ -15,7 +14,6 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:provider/provider.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'verification_main_screen.dart';
 import 'verification_status_screen.dart';
 import 'verified_status_screen.dart';
@@ -38,9 +36,6 @@ class VerificationFormScreen extends StatefulWidget {
 class _VerificationFormScreenState extends State<VerificationFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _picker = ImagePicker();
-
-  // Android Razorpay instance (never initialized or used on iOS)
-  Razorpay? _razorpay;
 
   // iOS Apple IAP state
   bool _isPurchasing = false;
@@ -118,15 +113,7 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
     super.initState();
     final bool isUpdate = _isUpdate;
     if (!isUpdate) {
-      if (!Platform.isIOS) {
-        _razorpay = Razorpay();
-        _razorpay!.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
-        _razorpay!.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
-        _razorpay!.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
-      } else {
-        // Form opens completely idle: do NOT initialize purchase listeners or register transaction handlers here.
-        _preloadIapProduct();
-      }
+      _preloadIapProduct();
     }
 
     final user = context.read<ProfileProvider>().user;
@@ -227,19 +214,16 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
 
   @override
   void dispose() {
-    _razorpay?.clear();
     _backendOrderId = null;
-    if (Platform.isIOS) {
-      _isPurchaseInitiatedByButton = false;
-      IapService.instance.unregisterOrangeTickHandler();
-      if (IapService.instance.onOrangeTickPurchaseSuccess ==
-          _onApplePurchaseSuccess) {
-        IapService.instance.onOrangeTickPurchaseSuccess = null;
-      }
-      IapService.instance.onOrangeTickError = null;
-      IapService.instance.onOrangeTickPending = null;
-      IapService.instance.onOrangeTickCanceled = null;
+    _isPurchaseInitiatedByButton = false;
+    IapService.instance.unregisterOrangeTickHandler();
+    if (IapService.instance.onOrangeTickPurchaseSuccess ==
+        _onApplePurchaseSuccess) {
+      IapService.instance.onOrangeTickPurchaseSuccess = null;
     }
+    IapService.instance.onOrangeTickError = null;
+    IapService.instance.onOrangeTickPending = null;
+    IapService.instance.onOrangeTickCanceled = null;
     _fullNameController.dispose();
     _usernameController.dispose();
     _idNumberController.dispose();
@@ -882,56 +866,6 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
 
   // --- Razorpay Handlers (Android Only) ---
 
-  void _handlePaymentSuccess(PaymentSuccessResponse response) async {
-    final subProvider = context.read<SubscriptionProvider>();
-
-    if (mounted && context.mounted) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    final success = await subProvider.verifyPayment({
-      "razorpay_order_id": response.orderId,
-      "razorpay_payment_id": response.paymentId,
-      "razorpay_signature": response.signature,
-      "planId": widget.plan.id,
-      "type": "verification",
-    });
-
-    if (mounted && context.mounted) {
-      Navigator.of(context, rootNavigator: true).pop(); // Close loading
-    }
-
-    if (success && mounted && context.mounted) {
-      try {
-        context.read<ProfileProvider>().fetchProfile();
-        context.read<VerificationProvider>().fetchVerificationStatus(
-          forceRefresh: true,
-        );
-      } catch (_) {}
-      _showSuccessPopup();
-    } else if (mounted && context.mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text(subProvider.error ?? 'Verification payment failed'),
-        ),
-      );
-    }
-  }
-
-  void _handlePaymentError(PaymentFailureResponse response) {
-    if (mounted && context.mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('Payment Failed: ${response.message}')),
-      );
-    }
-  }
-
-  void _handleExternalWallet(ExternalWalletResponse response) {}
-
   void _showSuccessPopup() {
     if (!mounted || !context.mounted) return;
     showDialog(
@@ -1322,88 +1256,11 @@ class _VerificationFormScreenState extends State<VerificationFormScreen> {
           }
         }
 
-        // Step 3: Trigger fresh Apple StoreKit purchase (no Razorpay order needed for Apple IAP)
+        // Step 3: Trigger fresh Apple StoreKit purchase
         debugPrint(
           '[ORANGE_TICK_FLOW] Triggering fresh Apple StoreKit purchase',
         );
         await _startApplePurchase();
-      } else {
-        // --- Android Existing Razorpay Flow (Untouched) ---
-        final subProvider = context.read<SubscriptionProvider>();
-        bool success = true;
-        if (!isUpdate && !_hasSubmittedApplication) {
-          final formData = await _buildFormData();
-          debugPrint('[ORANGE_TICK_FLOW] verification/apply started');
-          success = await provider.applyVerification(
-            formData,
-            plan: widget.plan,
-          );
-          debugPrint(
-            '[ORANGE_TICK_FLOW] verification/apply completed: success=$success',
-          );
-          if (success) {
-            _hasSubmittedApplication = true;
-          }
-        } else if (isUpdate) {
-          final formData = await _buildFormData();
-          debugPrint('[ORANGE_TICK_FLOW] verification/update started');
-          success = await provider.updateVerification(
-            formData,
-            plan: widget.plan,
-          );
-          debugPrint(
-            '[ORANGE_TICK_FLOW] verification/update completed: success=$success',
-          );
-        }
-
-        if (success && mounted) {
-          if (isUpdate && provider.currentApplication?.isPaid == true) {
-            _showSuccessPopup();
-            return;
-          }
-
-          final response = await subProvider.createOrder(widget.plan.id!);
-          if (!mounted) return;
-          if (response != null && response['order'] != null) {
-            final order = response['order'];
-            final rawKey = response['key'];
-            final razorpayKey = (rawKey is String && rawKey.trim().isNotEmpty)
-                ? rawKey.trim()
-                : null;
-
-            if (razorpayKey == null) {
-              debugPrint(
-                '[ORANGE_TICK_FLOW] Payment initialization failed: missing or empty Razorpay key',
-              );
-              if (mounted) {
-                _showSubmissionErrorDialog(
-                  'Payment gateway configuration error. Please contact support.',
-                );
-              }
-              return;
-            }
-
-            final user = context.read<ProfileProvider>().user;
-
-            var options = {
-              'key': razorpayKey,
-              'amount': order['amount'],
-              'name': 'Catch Watch Verification',
-              'order_id': order['id'],
-              'description': widget.plan.name,
-              'prefill': {'contact': user?.phone ?? '', 'email': ''},
-            };
-            _razorpay?.open(options);
-          }
-        } else if (mounted) {
-          if (provider.isAlreadyPending) {
-            _showPendingVerificationDialog();
-          } else {
-            _showSubmissionErrorDialog(
-              provider.error ?? 'Failed to submit application',
-            );
-          }
-        }
       }
     } finally {
       if (mounted) {

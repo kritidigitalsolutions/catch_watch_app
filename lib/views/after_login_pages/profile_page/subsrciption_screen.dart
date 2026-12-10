@@ -12,7 +12,6 @@ import 'package:intl/intl.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
 import 'package:provider/provider.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../../../res/app_colors.dart';
 import '../../../utils/subscription_expiry_formatter.dart';
 import '../../../utils/restore_purchase_policy.dart';
@@ -62,7 +61,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
   String? _expandedPlanId;
 
   // Android Razorpay instance
-  late Razorpay _razorpay;
+  // late Razorpay _razorpay;
   String? _pendingPlanId;
   bool _pendingIsUpgrade = false;
   String? _pendingCurrentSubscriptionId;
@@ -93,15 +92,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
     super.initState();
     _iapSubscriptionProvider = context.read<SubscriptionProvider>();
     WidgetsBinding.instance.addObserver(this);
-
-    if (!Platform.isIOS) {
-      _razorpay = Razorpay();
-      _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
-      _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
-      _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
-    } else {
-      _initIap();
-    }
+    _initIap();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadPlansAndStatus();
@@ -229,61 +220,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
   void dispose() {
     _isErrorDialogShowing = false;
     WidgetsBinding.instance.removeObserver(this);
-    if (!Platform.isIOS) {
-      _razorpay.clear();
-    }
     super.dispose();
-  }
-
-  // ─── Android Razorpay Callbacks ─────────────────────────────────────────────
-
-  void _handlePaymentSuccess(PaymentSuccessResponse response) async {
-    final provider = context.read<SubscriptionProvider>();
-    if (_pendingPlanId == null) return;
-
-    // Show loading dialog
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
-    );
-
-    final success = await provider.verifyPayment({
-      "razorpay_order_id": response.orderId,
-      "razorpay_payment_id": response.paymentId,
-      "razorpay_signature": response.signature,
-      "planId": _pendingPlanId,
-      if (_pendingIsUpgrade) "isUpgrade": true,
-      if (_pendingCurrentSubscriptionId != null)
-        "currentSubscriptionId": _pendingCurrentSubscriptionId,
-    });
-
-    if (mounted) Navigator.pop(context); // Close loading dialog
-
-    if (success && mounted) {
-      context.read<ProfileProvider>().fetchProfile();
-      _showSuccessPopup();
-    } else if (mounted) {
-      _showErrorPopup(provider.error ?? 'Payment verification failed', true);
-    }
-    _pendingPlanId = null;
-    _pendingIsUpgrade = false;
-    _pendingCurrentSubscriptionId = null;
-    _isProcessingPayment = false;
-  }
-
-  void _handlePaymentError(PaymentFailureResponse response) {
-    _pendingPlanId = null;
-    _pendingIsUpgrade = false;
-    _pendingCurrentSubscriptionId = null;
-    _isProcessingPayment = false;
-    if (mounted) {
-      _showErrorPopup('Payment Failed: ${response.message}', true);
-    }
-  }
-
-  void _handleExternalWallet(ExternalWalletResponse response) {
-    debugPrint("External Wallet: ${response.walletName}");
   }
 
   // ─── iOS Apple IAP Callbacks ────────────────────────────────────────────────
@@ -989,142 +926,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen>
       return;
     }
 
-    // 3. iOS Apple IAP Flow
-    if (Platform.isIOS) {
-      try {
-        await _startApplePurchase(
-          plan,
-          isUpgrade: isUpgrade,
-          currentSubscriptionId: isUpgrade
-              ? provider.currentSubscription?.id
-              : null,
-        );
-      } finally {
-        _isProcessingPayment = false;
-      }
-      return;
-    }
-
-    // 4. Android Razorpay flow
-    final user = context.read<ProfileProvider>().user;
-    _pendingPlanId = plan.id;
-    _pendingIsUpgrade = isUpgrade;
-    _pendingCurrentSubscriptionId = isUpgrade
-        ? provider.currentSubscription?.id
-        : null;
-
+    // 3. Apple StoreKit IAP Flow
     try {
-      final response = await provider.createOrder(
-        plan.id!,
+      await _startApplePurchase(
+        plan,
         isUpgrade: isUpgrade,
-        currentSubscriptionId: _pendingCurrentSubscriptionId,
+        currentSubscriptionId: isUpgrade
+            ? provider.currentSubscription?.id
+            : null,
       );
-
-      if (response != null && response['order'] != null) {
-        final order = response['order'];
-        final dynamic rawAmount = order['amount'];
-        final int amount = rawAmount is int
-            ? rawAmount
-            : (int.tryParse(rawAmount?.toString() ?? '0') ?? 0);
-
-        // Handle case where eligible credit fully covers the upgrade (amount == 0)
-        if (amount <= 0) {
-          if (mounted) {
-            showDialog(
-              context: context,
-              barrierDismissible: false,
-              builder: (_) => const Center(child: CircularProgressIndicator()),
-            );
-          }
-          final success = await provider.verifyPayment({
-            "razorpay_order_id": order['id'] ?? 'credit_covered',
-            "razorpay_payment_id": 'credit_covered',
-            "razorpay_signature": 'credit_covered',
-            "planId": plan.id,
-            "isUpgrade": true,
-            if (_pendingCurrentSubscriptionId != null)
-              "currentSubscriptionId": _pendingCurrentSubscriptionId,
-          });
-          if (mounted) Navigator.pop(context); // Close loading dialog
-
-          if (success && mounted) {
-            context.read<ProfileProvider>().fetchProfile();
-            _showSuccessPopup();
-          } else if (mounted) {
-            _showErrorPopup(
-              provider.error ?? 'Upgrade activation failed',
-              true,
-            );
-          }
-          _pendingPlanId = null;
-          _pendingIsUpgrade = false;
-          _pendingCurrentSubscriptionId = null;
-          return;
-        }
-
-        final rawKey = response['key'];
-        final razorpayKey = (rawKey is String && rawKey.trim().isNotEmpty)
-            ? rawKey.trim()
-            : null;
-
-        if (razorpayKey == null) {
-          debugPrint(
-            '[SUBSCRIPTION_FLOW] Payment initialization failed: missing or empty Razorpay key',
-          );
-          _pendingPlanId = null;
-          _pendingIsUpgrade = false;
-          _pendingCurrentSubscriptionId = null;
-          if (mounted) {
-            _showErrorPopup(
-              'Payment gateway configuration error. Please contact support.',
-              false,
-            );
-          }
-          return;
-        }
-
-        var options = {
-          'key': razorpayKey,
-          'amount': amount,
-          'name': 'Catch Watch',
-          'order_id': order['id'],
-          'description': isUpgrade
-              ? 'Upgrade to ${plan.name}'
-              : (plan.name ?? 'Subscription'),
-          'prefill': {'contact': user?.phone ?? '', 'email': ''},
-          'external': {
-            'wallets': ['paytm'],
-          },
-        };
-
-        try {
-          _razorpay.open(options);
-        } catch (e) {
-          debugPrint('Error opening Razorpay: $e');
-          _pendingPlanId = null;
-          _pendingIsUpgrade = false;
-          _pendingCurrentSubscriptionId = null;
-          if (mounted) {
-            _showErrorPopup('Unable to open payment gateway: $e', false);
-          }
-        }
-      } else {
-        _pendingPlanId = null;
-        _pendingIsUpgrade = false;
-        _pendingCurrentSubscriptionId = null;
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(provider.error ?? 'Failed to create order')),
-          );
-        }
-      }
-    } catch (e) {
-      _pendingPlanId = null;
-      _pendingIsUpgrade = false;
-      _pendingCurrentSubscriptionId = null;
-      if (mounted) {
-        _showErrorPopup('Unable to start payment: $e', false);
-      }
     } finally {
       _isProcessingPayment = false;
     }

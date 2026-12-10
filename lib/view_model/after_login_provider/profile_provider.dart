@@ -657,7 +657,7 @@ class ProfileProvider extends ChangeNotifier {
     }
   }
 
-  void syncFollowStatus(String userId, bool isFollowing) {
+  void syncFollowStatus(String userId, bool isFollowing, {bool? isRequested}) {
     if (isFollowing) {
       if (!_followingIds.contains(userId)) {
         _followingIds.add(userId);

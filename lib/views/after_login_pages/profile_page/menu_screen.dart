@@ -273,7 +273,7 @@ class MenuScreen extends StatelessWidget {
                                 padding: const EdgeInsets.only(left: 4),
                                 child: Icon(
                                   Icons.verified_rounded,
-                                  color: (hasBlue || isBlueAppApproved) ? Colors.blue : Colors.white,
+                                  color: AppColors.primary,
                                   size: 16,
                                 ),
                               );

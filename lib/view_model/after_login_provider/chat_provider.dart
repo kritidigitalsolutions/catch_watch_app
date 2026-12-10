@@ -41,6 +41,11 @@ class ChatProvider extends ChangeNotifier {
   String? _activePartnerId;
   MessageModel? _replyingToMessage;
   String _inboxSearchQuery = '';
+  bool _canChat = true;
+  String? _chatStatus = 'OK';
+  bool _isFollowing = true;
+  bool _followsYou = true;
+  bool _isMutual = true;
   final Set<String> _processedMessageIds = {};
   final Set<String> _processingFingerprints = {};
 
@@ -93,6 +98,44 @@ class ChatProvider extends ChangeNotifier {
   Set<String> get blockedByPartnerIds => _blockedByPartnerIds;
   Set<String> get mutedConversationIds => _mutedConversationIds;
   MessageModel? get replyingToMessage => _replyingToMessage;
+  bool get canChat => _canChat;
+  String? get chatStatus => _chatStatus;
+  bool get isFollowing => _isFollowing;
+  bool get followsYou => _followsYou;
+  bool get isMutual => _isMutual;
+
+  Future<void> checkCanChat(String partnerId) async {
+    try {
+      final response = await _chatRepository.canChat(partnerId);
+      if (response != null) {
+        _canChat = response['canChat'] ?? true;
+        _chatStatus = response['chatStatus'] ?? response['reason'] ?? 'OK';
+        _isFollowing = response['isFollowing'] ?? true;
+        _followsYou = response['followsYou'] ?? true;
+        _isMutual = response['isMutual'] ?? true;
+        if (!_canChat) {
+          _error = response['message'] ?? 'You can chat only when you both follow each other.';
+        } else {
+          _error = null;
+        }
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Error checking canChat: $e');
+      if (e is dio.DioException && e.response != null && e.response?.data != null) {
+        final data = e.response?.data;
+        if (data is Map) {
+          _canChat = data['canChat'] ?? false;
+          _chatStatus = data['chatStatus'] ?? data['reason'] ?? 'CHAT_NOT_FOLLOWED_BACK';
+          _error = data['message'] ?? 'You can chat only when you both follow each other.';
+          _isFollowing = data['isFollowing'] ?? _isFollowing;
+          _followsYou = data['followsYou'] ?? _followsYou;
+          _isMutual = data['isMutual'] ?? false;
+          notifyListeners();
+        }
+      }
+    }
+  }
 
   bool isUserBlocked(String userId) => _blockedUserIds.contains(userId) || _blockedByPartnerIds.contains(userId);
   bool isBlockedByMe(String userId) => _blockedUserIds.contains(userId);
@@ -1625,12 +1668,24 @@ class ChatProvider extends ChangeNotifier {
     try {
       final response = await _chatRepository.createConversation(recipientId);
       if (response['success'] == true) {
+        _canChat = true;
+        _chatStatus = 'OK';
+        _error = null;
         await fetchConversations();
         return response['data']['_id'] ?? response['data']['id'];
       }
       return null;
     } catch (e) {
       debugPrint('Error creating conversation: $e');
+      if (e is dio.DioException) {
+        final data = e.response?.data;
+        if (data is Map) {
+          _canChat = data['canChat'] ?? false;
+          _chatStatus = data['chatStatus'] ?? data['reason'] ?? 'CHAT_NOT_FOLLOWED_BACK';
+          _error = data['message'] ?? 'You can chat once this user follows you back.';
+          notifyListeners();
+        }
+      }
       return null;
     }
   }
@@ -2056,17 +2111,19 @@ class ChatProvider extends ChangeNotifier {
       return false;
     } on dio.DioException catch (e) {
       if (e.response?.statusCode == 403) {
-        _error = e.response?.data['message'] ?? "Cannot send message to blocked user";
-
-        // Immediately update local blocked status to hide typing bar
-        final conv = _conversations.firstWhere((c) => c.sId == conversationId, orElse: () => ConversationModel());
-        if (conv.partner?.sId != null) {
-          _blockedByPartnerIds.add(conv.partner!.sId!);
-        } else if (conv.partner?.id != null) {
-          _blockedByPartnerIds.add(conv.partner!.id!);
+        final data = e.response?.data;
+        if (data is Map) {
+          _canChat = data['canChat'] ?? false;
+          _chatStatus = data['chatStatus'] ?? data['reason'] ?? 'CHAT_NOT_FOLLOWED_BACK';
+          _error = data['message'] ?? 'You can chat once this user follows you back.';
+          _isFollowing = data['isFollowing'] ?? _isFollowing;
+          _followsYou = data['followsYou'] ?? _followsYou;
+          _isMutual = data['isMutual'] ?? false;
+        } else {
+          _error = e.response?.data['message'] ?? "Cannot send message";
         }
       } else {
-        _error = e.message;
+        _error = e.response?.data is Map ? e.response?.data['message'] : e.message;
       }
       debugPrint('Dio Error sending message: $e\n${e.stackTrace}');
       notifyListeners();

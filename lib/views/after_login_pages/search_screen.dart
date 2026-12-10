@@ -317,6 +317,7 @@ class _SearchScreenState extends State<SearchScreen> {
     return GestureDetector(
       onTap: () {
         context.read<ReelsProvider>().setTargetReelId(reel.id);
+        Navigator.pop(context);
         context.read<HomeScreenProvider>().changePage(1); // Go to Shorts tab
       },
       child: Container(

@@ -29,6 +29,15 @@ class ChatRepository {
     }
   }
 
+  Future<dynamic> canChat(String userId) async {
+    try {
+      dynamic response = await _apiService.getApi(AppUrl.canChat(userId));
+      return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   Future<dynamic> markAsRead(String conversationId) async {
     try {
       dynamic response = await _apiService.postApi(

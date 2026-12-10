@@ -396,7 +396,7 @@ class _ExpandedHeader extends StatelessWidget {
                               const SizedBox(width: 6),
                               Icon(
                                 Icons.verified_rounded, 
-                                color: (hasBlueTick || isBlueTickAppApproved) ? Colors.blue : Colors.white, 
+                                color: AppColors.primary, 
                                 size: 18,
                               ),
                             ],

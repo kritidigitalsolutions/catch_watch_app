@@ -45,9 +45,15 @@ class UserModel {
   // Block status
   bool? isBlocked;
   bool? isBlockedBy;
+  bool? followsYou;
+  bool? isMutual;
+  bool? canChat;
 
   UserModel({
     this.id,
+    this.followsYou,
+    this.isMutual,
+    this.canChat,
     this.phone,
     this.name,
     this.profileImage,
@@ -153,6 +159,9 @@ class UserModel {
     planId = json['planId'];
     isBlocked = json['isBlocked'] == true || json['isBlocked']?.toString().toLowerCase() == 'true';
     isBlockedBy = json['isBlockedBy'] == true || json['isBlockedBy']?.toString().toLowerCase() == 'true';
+    followsYou = json['followsYou'] == true || json['followsYou']?.toString().toLowerCase() == 'true';
+    isMutual = json['isMutual'] == true || json['isMutual']?.toString().toLowerCase() == 'true';
+    canChat = json['canChat'] == true || json['canChat']?.toString().toLowerCase() == 'true';
   }
 
   Map<String, dynamic> toJson() {
@@ -195,6 +204,9 @@ class UserModel {
     data['planId'] = planId;
     data['isBlocked'] = isBlocked;
     data['isBlockedBy'] = isBlockedBy;
+    data['followsYou'] = followsYou;
+    data['isMutual'] = isMutual;
+    data['canChat'] = canChat;
     return data;
   }
 
