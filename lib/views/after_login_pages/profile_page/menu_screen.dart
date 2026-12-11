@@ -4,9 +4,12 @@ import 'package:catch_watch/views/after_login_pages/profile_page/edit_profile_sc
 import 'package:catch_watch/views/after_login_pages/profile_page/wish_list_screen.dart';
 import 'package:catch_watch/views/after_login_pages/profile_page/help_support_screen.dart';
 import 'package:catch_watch/views/after_login_pages/profile_page/policy_screen.dart';
+import 'package:catch_watch/views/after_login_pages/profile_page/blocked_users_screen.dart';
 import 'package:catch_watch/view_model/after_login_provider/profile_provider.dart';
 import 'package:catch_watch/view_model/after_login_provider/verification_provider.dart';
 import 'package:catch_watch/views/after_login_pages/profile_page/verification/verification_main_screen.dart';
+import 'package:catch_watch/views/after_login_pages/profile_page/verification/verification_plans_screen.dart';
+import 'package:catch_watch/views/after_login_pages/profile_page/verification/verification_status_screen.dart';
 import 'package:catch_watch/views/after_login_pages/profile_page/verification/verified_status_screen.dart';
 import 'package:catch_watch/views/after_login_pages/profile_page/vip_support/vip_support_screen.dart';
 import 'package:catch_watch/views/after_login_pages/profile_page/legal_policies_list_screen.dart';
@@ -44,49 +47,55 @@ class MenuScreen extends StatelessWidget {
                     },
                   ),
                   _divider(),
-                  if (context.watch<VerificationProvider>().currentApplication?.status != 'approved' && provider.user?.isVerified != true && provider.user?.blueTick != true) ...[
-                    _menuItem(
-                      Icons.verified_user_outlined,
-                      'Get Orange Tick',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const VerificationMainScreen(),
+                  Builder(
+                    builder: (context) {
+                      final app = context.watch<VerificationProvider>().currentApplication;
+                      final status = (app?.status ?? '').toLowerCase();
+                      final isApproved = status == 'approved' ||
+                          provider.user?.isVerified == true ||
+                          provider.user?.blueTick == true;
+
+                      String label = 'Get Orange Tick';
+                      IconData icon = Icons.verified_user_outlined;
+                      Widget targetScreen = const VerificationPlansScreen();
+
+                      if (isApproved) {
+                        label = 'Orange Tick Details (Active)';
+                        icon = Icons.verified_user_rounded;
+                        targetScreen = const VerifiedStatusScreen();
+                      } else if (status == 'pending') {
+                        label = 'Verification Status (Pending)';
+                        icon = Icons.pending_actions_rounded;
+                        targetScreen = const VerificationStatusScreen();
+                      } else if (status == 'expired') {
+                        label = 'Get Orange Tick (Plan Expired)';
+                        icon = Icons.event_busy_rounded;
+                        targetScreen = const VerificationStatusScreen();
+                      } else if (status == 'rejected') {
+                        label = 'Get Orange Tick (Rejected)';
+                        icon = Icons.error_outline_rounded;
+                        targetScreen = const VerificationStatusScreen();
+                      }
+
+                      return Column(
+                        children: [
+                          _menuItem(
+                            icon,
+                            label,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => targetScreen,
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
-                    _divider(),
-                  ],
-                  _menuItem(
-                    Icons.workspace_premium_rounded,
-                    'Subscription',
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const SubscriptionScreen(),
-                        ),
+                          _divider(),
+                        ],
                       );
                     },
                   ),
-                  _divider(),
-                  if (context.watch<VerificationProvider>().currentApplication?.status == 'approved' || provider.user?.isVerified == true || provider.user?.blueTick == true) ...[
-                    // _menuItem(
-                    //   Icons.verified_user_rounded,
-                    //   'Verified User',
-                    //   onTap: () {
-                    //     Navigator.push(
-                    //       context,
-                    //       MaterialPageRoute(
-                    //         builder: (_) => const VerifiedStatusScreen(),
-                    //       ),
-                    //     );
-                    //   },
-                    // ),
-                    // _divider(),
-                  ],
                   _menuItem(
                     Icons.notifications_outlined,
                     'Notifications',
@@ -108,6 +117,19 @@ class MenuScreen extends StatelessWidget {
                         context,
                         MaterialPageRoute(
                           builder: (_) => const WishListScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  _divider(),
+                  _menuItem(
+                    Icons.block_outlined,
+                    'Blocked Users',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const BlockedUsersScreen(),
                         ),
                       );
                     },

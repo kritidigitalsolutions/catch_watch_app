@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:catch_watch/data/network/notification_service.dart';
 import 'package:catch_watch/data/network/socket_service.dart';
 import 'package:catch_watch/models/chat_model.dart';
+import 'package:catch_watch/models/safety_model.dart';
 import 'package:catch_watch/repository/chat_repository.dart';
 import 'package:catch_watch/res/appUrl.dart';
 import 'package:catch_watch/utils/encryption_helper.dart';
@@ -697,6 +698,9 @@ class ChatProvider extends ChangeNotifier {
       case 'user_blocked':
         _onUserBlocked(payload);
         break;
+      case 'chat_status_changed':
+        _onChatStatusChanged(payload);
+        break;
       case 'message_reaction':
       case 'new_reaction':
       case 'reaction':
@@ -1108,6 +1112,41 @@ class ChatProvider extends ChangeNotifier {
       _blockedByPartnerIds.add(blockerId);
     }
     notifyListeners();
+  }
+
+  void _onChatStatusChanged(dynamic payload) {
+    if (payload is Map<String, dynamic>) {
+      final userId = payload['userId'] ?? payload['partnerId'];
+      final canChat = payload['canChat'] == true;
+      final chatStatus = payload['chatStatus'] as String?;
+      final isMutual = payload['isMutual'] == true;
+
+      for (var conv in _conversations) {
+        if (conv.partner?.sId == userId || conv.partner?.id == userId) {
+          conv.canChat = canChat;
+          if (chatStatus != null) conv.chatStatus = chatStatus;
+          conv.isMutual = isMutual;
+        }
+      }
+      notifyListeners();
+    }
+  }
+
+  Future<CanChatResponse> checkCanChat(String userId) async {
+    try {
+      final response = await _chatRepository.checkCanChat(userId);
+      return CanChatResponse.fromJson(response);
+    } catch (e) {
+      return CanChatResponse(
+        success: false,
+        canChat: false,
+        chatStatus: 'NOT_CONNECTED',
+        isFollowing: false,
+        followsYou: false,
+        isMutual: false,
+        message: e.toString(),
+      );
+    }
   }
 
   void setActiveConversation(String? id, [String? partnerId]) {

@@ -13,4 +13,13 @@ class UserRepository {
       rethrow;
     }
   }
+
+  Future<dynamic> getProfileDetails(String userIdOrUsername) async {
+    try {
+      final response = await _apiService.getApi(AppUrl.getOtherProfileDetails(userIdOrUsername));
+      return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

@@ -7,6 +7,7 @@ import 'package:catch_watch/view_model/after_login_provider/chat_provider.dart';
 import 'package:catch_watch/views/after_login_pages/short_video_screen.dart';
 import 'package:catch_watch/views/after_login_pages/profile_page/followers_following_screen.dart';
 import 'package:catch_watch/views/after_login_pages/message/chat_screen.dart';
+import 'package:catch_watch/views/after_login_pages/report_bottom_sheet.dart';
 import 'package:catch_watch/utils/hive_service/hive_service.dart';
 import 'package:catch_watch/views/after_login_pages/profile_page/edit_profile_screen.dart';
 import 'package:flutter/material.dart';
@@ -292,6 +293,84 @@ class _ExpandedHeader extends StatelessWidget {
               ),
             ),
 
+          if (!isSelf && user.id != null)
+            Positioned(
+              top: 0,
+              right: 16,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+                  color: const Color(0xFF2C2C2C),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  onSelected: (value) async {
+                    if (value == 'report') {
+                      ReportBottomSheet.show(
+                        context,
+                        targetType: 'user',
+                        targetId: user.id!,
+                        title: 'Report Profile',
+                      );
+                    } else if (value == 'block') {
+                      final success = await provider.blockUser(user.id!);
+                      if (success && context.mounted) {
+                        context.read<ChatProvider>().blockUser(user.id!);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Blocked ${user.name ?? "user"}'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
+                    } else if (value == 'unblock') {
+                      final success = await provider.unblockUser(user.id!);
+                      if (success && context.mounted) {
+                        context.read<ChatProvider>().unblockUser(user.id!);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Unblocked ${user.name ?? "user"}'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'report',
+                      child: Row(
+                        children: [
+                          Icon(Icons.flag_outlined, color: Colors.white, size: 20),
+                          SizedBox(width: 10),
+                          Text('Report Profile', style: TextStyle(color: Colors.white)),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: user.isBlocked == true ? 'unblock' : 'block',
+                      child: Row(
+                        children: [
+                          Icon(
+                            user.isBlocked == true ? Icons.lock_open_rounded : Icons.block_rounded,
+                            color: Colors.redAccent,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            user.isBlocked == true ? 'Unblock User' : 'Block User',
+                            style: const TextStyle(color: Colors.redAccent),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
@@ -325,11 +404,14 @@ class _ExpandedHeader extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 user.name ?? '',
                                 style: text20(color: Colors.white, fontWeight: FontWeight.w900),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
                               if (user.isVerified == true || user.blueTick == true) ...[
                                 const SizedBox(width: 6),
@@ -367,59 +449,23 @@ class _ExpandedHeader extends StatelessWidget {
                       ),
                     ],
                   )
-                else
+                else if (user.isBlocked == true)
                   Row(
                     children: [
                       Expanded(
-                        child: Selector<ProfileProvider, bool>(
-                          selector: (_, p) => p.isUserFollowed(user.id!),
-                          builder: (context, isFollowing, _) {
-                            return _actionButton(
-                              context,
-                              isFollowing ? 'Following' : 'Follow',
-                              isFollowing ? Colors.white.withOpacity(0.2) : Colors.white,
-                              isFollowing ? Colors.white : const Color(0xFFFF5F00),
-                              () {
-                                provider.toggleFollow(
-                                  user.id!,
-                                  onSuccess: () {
-                                    final actualFollowing = provider.user?.isFollowing ?? false;
-                                    context.read<ReelsProvider>().updateFollowStatus(
-                                      user.id!,
-                                      actualFollowing,
-                                    );
-                                    context.read<ProfileProvider>().syncFollowStatus(
-                                      user.id!,
-                                      actualFollowing,
-                                    );
-                                  },
-                                );
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
                         child: _actionButton(
                           context,
-                          'Message',
-                          Colors.white.withOpacity(0.15),
+                          'Unblock User',
+                          Colors.red.withOpacity(0.2),
                           Colors.white,
                           () async {
-                            final chatProvider = context.read<ChatProvider>();
-                            final convId = await chatProvider.createConversation(user.id!);
-                            if (convId != null && context.mounted) {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ChatScreen(
-                                    conversationId: convId,
-                                    partnerId: user.id!,
-                                    name: user.name ?? '',
-                                    username: user.username ?? '',
-                                    image: user.profileImage ?? '',
-                                  ),
+                            final success = await provider.unblockUser(user.id!);
+                            if (success && context.mounted) {
+                              context.read<ChatProvider>().unblockUser(user.id!);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Unblocked ${user.name ?? "user"}'),
+                                  backgroundColor: Colors.green,
                                 ),
                               );
                             }
@@ -427,6 +473,79 @@ class _ExpandedHeader extends StatelessWidget {
                         ),
                       ),
                     ],
+                  )
+                else
+                  Builder(
+                    builder: (context) {
+                      final bool canShowMessage = (user.canChat == true) || (user.isMutual == true);
+
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Selector<ProfileProvider, bool>(
+                              selector: (_, p) => p.isUserFollowed(user.id!),
+                              builder: (context, isFollowing, _) {
+                                final String followLabel = isFollowing
+                                    ? 'Following'
+                                    : (user.followsYou == true ? 'Follow Back' : 'Follow');
+
+                                return _actionButton(
+                                  context,
+                                  followLabel,
+                                  isFollowing ? Colors.white.withOpacity(0.2) : Colors.white,
+                                  isFollowing ? Colors.white : const Color(0xFFFF5F00),
+                                  () {
+                                    provider.toggleFollow(
+                                      user.id!,
+                                      onSuccess: () {
+                                        final actualFollowing = provider.user?.isFollowing ?? false;
+                                        context.read<ReelsProvider>().updateFollowStatus(
+                                          user.id!,
+                                          actualFollowing,
+                                        );
+                                        context.read<ProfileProvider>().syncFollowStatus(
+                                          user.id!,
+                                          actualFollowing,
+                                        );
+                                      },
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+                          if (canShowMessage) ...[
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _actionButton(
+                                context,
+                                'Message',
+                                Colors.white.withOpacity(0.15),
+                                Colors.white,
+                                () async {
+                                  final chatProvider = context.read<ChatProvider>();
+                                  final convId = await chatProvider.createConversation(user.id!);
+                                  if (convId != null && context.mounted) {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => ChatScreen(
+                                          conversationId: convId,
+                                          partnerId: user.id!,
+                                          name: user.name ?? '',
+                                          username: user.username ?? '',
+                                          image: user.profileImage ?? '',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
                 const SizedBox(height: 28),
                 Row(

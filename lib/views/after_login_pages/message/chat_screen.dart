@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'chat_details_screen.dart';
 import 'media_preview_screen.dart';
+import 'package:catch_watch/views/after_login_pages/report_bottom_sheet.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
@@ -272,6 +273,20 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _handleCall(bool isVideo) {
+    final chatProvider = Provider.of<ChatProvider>(context, listen: false);
+    final conv = chatProvider.conversations.firstWhere(
+      (c) => c.sId == widget.conversationId,
+      orElse: () => ConversationModel(),
+    );
+    if (conv.canChat == false) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Calling is allowed only when both users follow each other.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
     final callProvider = Provider.of<CallProvider>(context, listen: false);
     callProvider.startCall(
       widget.partnerId,
@@ -440,6 +455,17 @@ class _ChatScreenState extends State<ChatScreen> {
                       Navigator.pop(context);
                       _showEditDialog(message);
                     }),
+                  if (!isMe && message.sId != null)
+                    _actionTile(Icons.flag_outlined, "Report Message", () {
+                      Navigator.pop(context);
+                      ReportBottomSheet.show(
+                        context,
+                        targetType: 'message',
+                        targetId: message.sId!,
+                        reportedText: message.text ?? '',
+                        title: 'Report Chat Message',
+                      );
+                    }, color: Colors.red),
                   _actionTile(Icons.delete_outline, "Delete for me", () {
                     chatProvider.deleteMessage(widget.conversationId, message.sId!);
                     Navigator.pop(context);
@@ -762,6 +788,15 @@ class _ChatScreenState extends State<ChatScreen> {
                 _actionTile(Icons.delete_outline, "Delete Chat", () {
                   Navigator.pop(context);
                   _showDeleteChatConfirm();
+                }, color: Colors.red),
+                _actionTile(Icons.flag_outlined, "Report Chat", () {
+                  Navigator.pop(context);
+                  ReportBottomSheet.show(
+                    context,
+                    targetType: 'conversation',
+                    targetId: widget.conversationId,
+                    title: 'Report Chat',
+                  );
                 }, color: Colors.red),
                 
                 if (blockedByMe)
@@ -1382,6 +1417,40 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                           ),
                         ],
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              final convList = chatProvider.conversations.where((c) => c.sId == widget.conversationId);
+              final conv = convList.isNotEmpty ? convList.first : null;
+
+              if (conv != null && conv.canChat == false) {
+                final String statusMsg = conv.chatStatus == 'FOLLOW_BACK_REQUIRED'
+                    ? "Follow back required to chat"
+                    : conv.chatStatus == 'NOT_FOLLOWED_BACK'
+                        ? "You can chat once this user follows you back"
+                        : "You can chat only when both users follow each other";
+
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withOpacity(0.1),
+                    border: Border(top: BorderSide(color: Colors.amber.withOpacity(0.3))),
+                  ),
+                  child: SafeArea(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.info_outline, color: Colors.amber),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            statusMsg,
+                            style: text13(color: Colors.orange[900] ?? Colors.orange, fontWeight: FontWeight.bold),
+                          ),
+                        ),
                       ],
                     ),
                   ),

@@ -45,17 +45,22 @@ class UserProfileProvider extends ChangeNotifier {
 
       if (profileResponse['success'] == true) {
         final newUser = UserModel.fromJson(profileResponse['user']);
-        // Merge stats from the root of the response if available
+        // Merge stats and safety flags from response
         newUser.followersCount = profileResponse['followersCount'] ?? profileResponse['followers'] ?? newUser.followersCount;
         newUser.followingCount = profileResponse['followingCount'] ?? profileResponse['following'] ?? newUser.followingCount;
         newUser.reelsCount = profileResponse['postsCount'] ?? profileResponse['reelsCount'] ?? profileResponse['totalReels'] ?? newUser.reelsCount;
         
-        // Use isFollowing from response, or keep existing if same user
         if (profileResponse['isFollowing'] != null) {
           newUser.isFollowing = profileResponse['isFollowing'];
-        } else if (_user != null && _user!.id == newUser.id) {
-          newUser.isFollowing = _user!.isFollowing;
         }
+        newUser.followStatus = profileResponse['followStatus'] ?? (newUser.isFollowing == true ? 'following' : 'none');
+        newUser.followsYou = profileResponse['followsYou'] ?? false;
+        newUser.isMutual = profileResponse['isMutual'] ?? (newUser.isFollowing == true && newUser.followsYou == true);
+        newUser.canChat = profileResponse['canChat'] ?? (newUser.isMutual == true);
+        newUser.chatStatus = profileResponse['chatStatus'];
+        newUser.isSelf = profileResponse['isSelf'] ?? false;
+        newUser.isBlocked = profileResponse['isBlocked'] ?? false;
+        newUser.isBlockedBy = profileResponse['isBlockedBy'] ?? false;
 
         _user = newUser;
       } else {
@@ -136,7 +141,13 @@ class UserProfileProvider extends ChangeNotifier {
       final response = await _interactionRepository.toggleFollow(userId);
       if (response['success'] == true) {
         final bool actualFollowing = response['isFollowing'] ?? !wasFollowing;
-        _updateLocalFollow(actualFollowing);
+        _updateLocalFollow(
+          actualFollowing,
+          followsYou: response['followsYou'],
+          isMutual: response['isMutual'],
+          canChat: response['canChat'],
+          chatStatus: response['chatStatus'],
+        );
         if (onSuccess != null) onSuccess();
       } else {
         _updateLocalFollow(wasFollowing);
@@ -147,16 +158,36 @@ class UserProfileProvider extends ChangeNotifier {
     }
   }
 
-  void _updateLocalFollow(bool isFollowing) {
+  void _updateLocalFollow(
+    bool isFollowing, {
+    bool? followsYou,
+    bool? isMutual,
+    bool? canChat,
+    String? chatStatus,
+  }) {
     if (_user != null) {
       final bool currentlyFollowing = _user!.isFollowing ?? false;
-      if (currentlyFollowing == isFollowing) return;
-
       _user!.isFollowing = isFollowing;
-      if (isFollowing) {
-        _user!.followersCount = (_user!.followersCount ?? 0) + 1;
+      _user!.followStatus = isFollowing ? 'following' : 'none';
+      if (followsYou != null) _user!.followsYou = followsYou;
+      if (isMutual != null) {
+        _user!.isMutual = isMutual;
       } else {
-        _user!.followersCount = (_user!.followersCount ?? 1) - 1;
+        _user!.isMutual = isFollowing && (_user!.followsYou ?? false);
+      }
+      if (canChat != null) {
+        _user!.canChat = canChat;
+      } else {
+        _user!.canChat = _user!.isMutual;
+      }
+      if (chatStatus != null) _user!.chatStatus = chatStatus;
+
+      if (currentlyFollowing != isFollowing) {
+        if (isFollowing) {
+          _user!.followersCount = (_user!.followersCount ?? 0) + 1;
+        } else {
+          _user!.followersCount = (_user!.followersCount ?? 1) - 1;
+        }
       }
       notifyListeners();
     }
@@ -166,6 +197,43 @@ class UserProfileProvider extends ChangeNotifier {
     if (_user != null && _user!.isFollowing != isFollowing) {
       _user!.isFollowing = isFollowing;
       notifyListeners();
+    }
+  }
+
+  Future<bool> blockUser(String userId) async {
+    try {
+      final response = await _interactionRepository.blockUser(userId);
+      if (response['success'] == true) {
+        if (_user != null && (_user!.id == userId || _user!.username == userId)) {
+          _user!.isBlocked = true;
+          _user!.isFollowing = false;
+          _user!.isMutual = false;
+          _user!.canChat = false;
+          notifyListeners();
+        }
+        return true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('Error blocking user in profile provider: $e');
+      return false;
+    }
+  }
+
+  Future<bool> unblockUser(String userId) async {
+    try {
+      final response = await _interactionRepository.unblockUser(userId);
+      if (response['success'] == true) {
+        if (_user != null && (_user!.id == userId || _user!.username == userId)) {
+          _user!.isBlocked = false;
+          notifyListeners();
+        }
+        return true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('Error unblocking user in profile provider: $e');
+      return false;
     }
   }
 }

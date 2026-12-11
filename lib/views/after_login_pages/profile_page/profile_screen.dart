@@ -334,11 +334,14 @@ class _ExpandedHeader extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             provider.name,
                             style: text18(color: Colors.white, fontWeight: FontWeight.w900),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           if (context.watch<VerificationProvider>().currentApplication?.status == 'approved' || provider.user?.isVerified == true || provider.user?.blueTick == true) ...[
                             const SizedBox(width: 6),
@@ -528,7 +531,8 @@ class _CollapsedBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       provider.name,
@@ -536,6 +540,8 @@ class _CollapsedBar extends StatelessWidget {
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
                       ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     if (context.watch<VerificationProvider>().currentApplication?.status == 'approved' || provider.user?.isVerified == true || provider.user?.blueTick == true) ...[
                       const SizedBox(width: 4),

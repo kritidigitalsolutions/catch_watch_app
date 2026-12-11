@@ -6,6 +6,7 @@ import 'package:catch_watch/utils/share_helper.dart';
 import 'package:catch_watch/view_model/after_login_provider/reels_provider.dart';
 import 'package:catch_watch/views/after_login_pages/profile_page/profile_screen.dart';
 import 'package:catch_watch/views/after_login_pages/profile_page/user_profile_screen.dart';
+import 'package:catch_watch/views/after_login_pages/report_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -302,6 +303,19 @@ class _ShortVideoPlayerScreenState extends State<ShortVideoPlayerScreen> {
                 onTap: () {
                   Navigator.pop(context);
                   p.pinComment(comment['_id'], !isPinned, reelId);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.flag_outlined, color: Colors.white),
+                title: const Text('Report comment', style: TextStyle(color: Colors.white)),
+                onTap: () {
+                  Navigator.pop(context);
+                  ReportBottomSheet.show(
+                    context,
+                    targetType: 'comment',
+                    targetId: comment['_id'],
+                    title: 'Report Comment',
+                  );
                 },
               ),
             ],
@@ -934,6 +948,81 @@ class _ShortActions extends StatelessWidget {
 
   bool get _isLiked => reel.userInteraction?.toUpperCase() == 'LIKE';
 
+  void _showReelMoreOptions(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E1E1E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        final authorId = reel.user?.id;
+        final authorName = reel.user?.name ?? reel.user?.username ?? 'User';
+
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(Icons.share_rounded, color: Colors.white),
+                title: const Text('Share Reel', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                onTap: () {
+                  Navigator.pop(context);
+                  context.read<ReelsProvider>().incrementShares(reel.id!, reel: reel);
+                  ShareHelper.shareContent(
+                    title: 'Catch Watch Reel',
+                    text: 'Check out this Reel: ${reel.caption}',
+                    imageUrl: reel.thumbnail,
+                    contentId: reel.id,
+                    contentType: 'reel',
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.flag_outlined, color: Colors.redAccent),
+                title: const Text('Report Reel', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600)),
+                onTap: () {
+                  Navigator.pop(context);
+                  ReportBottomSheet.show(
+                    context,
+                    targetType: 'reel',
+                    targetId: reel.id!,
+                    title: 'Report Reel',
+                  );
+                },
+              ),
+              if (authorId != null && authorId.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.person_off_outlined, color: Colors.redAccent),
+                  title: Text('Report User ($authorName)', style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    ReportBottomSheet.show(
+                      context,
+                      targetType: 'user',
+                      targetId: authorId,
+                      title: 'Report User Profile',
+                    );
+                  },
+                ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -963,18 +1052,9 @@ class _ShortActions extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _ActionButton(
-          icon: Icons.share_rounded,
-          label: 'Share',
-          onTap: () {
-            context.read<ReelsProvider>().incrementShares(reel.id!, reel: reel);
-            ShareHelper.shareContent(
-              title: 'Catch Watch Reel',
-              text: 'Check out this Reel: ${reel.caption}',
-              imageUrl: reel.thumbnail,
-              contentId: reel.id,
-              contentType: 'reel',
-            );
-          },
+          icon: Icons.more_horiz_rounded,
+          label: 'More',
+          onTap: () => _showReelMoreOptions(context),
         ),
       ],
     );

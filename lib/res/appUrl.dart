@@ -1,5 +1,5 @@
 class AppUrl {
-  // static const String serverUrl = 'http://192.168.1.33:5000';
+  // static const String serverUrl = 'http://192.168.1.34:5000';
   static const String serverUrl = 'https://api.catchandwatch.com';
   // static const String serverUrl = 'https://catch-watch.vercel.app';
   static const String baseUrl = '$serverUrl/api';
@@ -99,9 +99,14 @@ class AppUrl {
   static const String searchMessages = '$baseUrl/chat/messages/search';
   static const String searchChatUsers = '$baseUrl/chat/users/search';
   static String getChatUserStatus(String userId) => '$baseUrl/chat/users/$userId/status';
-  static String blockChatUser(String userId) => '$baseUrl/chat/block/$userId';
-  static String unblockChatUser(String userId) => '$baseUrl/chat/block/$userId';
-  static const String getBlockedUsers = '$baseUrl/chat/blocked-users';
+  static String canChat(String userId) => '$baseUrl/chat/can-chat/$userId';
+  static String blockUser(String userId) => '$baseUrl/user/block/$userId';
+  static String unblockUser(String userId) => '$baseUrl/user/unblock/$userId';
+  static String blockChatUser(String userId) => '$baseUrl/user/block/$userId';
+  static String unblockChatUser(String userId) => '$baseUrl/user/unblock/$userId';
+  static const String getBlockedUsers = '$baseUrl/user/blocked-users';
+  static String getBlockStatus(String userId) => '$baseUrl/user/block-status/$userId';
+  static String removeFollower(String userId) => '$baseUrl/user/followers/$userId';
   static String getPinnedMessages(String conversationId) => '$baseUrl/chat/conversations/$conversationId/pinned-messages';
   static const String updateChatFcmToken = '$baseUrl/chat/fcm-token';
   static const String getAgoraToken = '$baseUrl/chat/agora-token';
@@ -111,6 +116,16 @@ class AppUrl {
   static String getUserPublicKey(String userId) => '$baseUrl/chat/keys/$userId';
   static const String getE2EEBackup = '$baseUrl/chat/keys/backup';
   static const String registerE2EEIdentity = '$baseUrl/chat/keys/identity';
+
+  /// Reports (UGC Moderation & Safety)
+  static const String reportReasons = '$baseUrl/reports/reasons';
+  static String reportReel(String reelId) => '$baseUrl/reports/reel/$reelId';
+  static String reportComment(String commentId) => '$baseUrl/reports/comment/$commentId';
+  static String reportUser(String userId) => '$baseUrl/reports/user/$userId';
+  static String reportMessage(String messageId) => '$baseUrl/reports/message/$messageId';
+  static String reportConversation(String conversationId) => '$baseUrl/reports/conversation/$conversationId';
+  static const String reportsGeneric = '$baseUrl/reports';
+  static const String myReports = '$baseUrl/reports/my-reports';
 
 
   /// calls

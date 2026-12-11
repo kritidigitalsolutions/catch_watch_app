@@ -31,6 +31,7 @@ import 'package:catch_watch/view_model/after_login_provider/wallet_provider.dart
 import 'package:catch_watch/view_model/after_login_provider/vip_support_provider.dart';
 import 'package:catch_watch/view_model/after_login_provider/chat_provider.dart';
 import 'package:catch_watch/view_model/after_login_provider/call_provider.dart';
+import 'package:catch_watch/view_model/after_login_provider/report_provider.dart';
 import 'package:catch_watch/views/after_login_pages/message/call_overlay.dart';
 import 'package:cryptography_flutter/cryptography_flutter.dart';
 
@@ -73,6 +74,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => VipSupportProvider()),
         ChangeNotifierProvider(create: (_) => ChatProvider()),
         ChangeNotifierProvider(create: (_) => CallProvider()),
+        ChangeNotifierProvider(create: (_) => ReportProvider()),
       ],
       child: const MyApp(),
     ),

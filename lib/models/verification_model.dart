@@ -32,8 +32,11 @@ class VerificationApplication {
   String? linkedin;
   String? reason;
   String? status;
+  String? adminRemark;
   Plan? plan;
   bool? isPaid;
+  String? expiresAt;
+  String? endDate;
   String? createdAt;
   String? updatedAt;
 
@@ -79,12 +82,17 @@ class VerificationApplication {
     linkedin = json['linkedin'];
     reason = json['reason'];
     status = json['status'];
-    if (json['planId'] is Map<String, dynamic>) {
+    adminRemark = json['adminRemark'];
+    if (json['selectedPlan'] is Map<String, dynamic>) {
+      plan = Plan.fromJson(json['selectedPlan']);
+    } else if (json['planId'] is Map<String, dynamic>) {
       plan = Plan.fromJson(json['planId']);
     } else if (json['plan'] is Map<String, dynamic>) {
       plan = Plan.fromJson(json['plan']);
     }
     isPaid = json['isPaid'];
+    expiresAt = json['expiresAt'] ?? json['endDate'] ?? json['validUntil'] ?? json['expiryDate'];
+    endDate = json['endDate'] ?? json['expiresAt'];
     createdAt = json['createdAt'];
     updatedAt = json['updatedAt'];
   }

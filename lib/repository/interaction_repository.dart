@@ -37,6 +37,46 @@ class InteractionRepository {
     }
   }
 
+  Future<dynamic> removeFollower(String userId) async {
+    try {
+      return await _apiServices.deleteApi(AppUrl.removeFollower(userId), {});
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<dynamic> blockUser(String userId) async {
+    try {
+      return await _apiServices.postApi(AppUrl.blockUser(userId), {});
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<dynamic> unblockUser(String userId) async {
+    try {
+      return await _apiServices.postApi(AppUrl.unblockUser(userId), {});
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<dynamic> getBlockedUsers() async {
+    try {
+      return await _apiServices.getApi(AppUrl.getBlockedUsers);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<dynamic> getBlockStatus(String userId) async {
+    try {
+      return await _apiServices.getApi(AppUrl.getBlockStatus(userId));
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   Future<dynamic> toggleLike(String contentId) async {
     try {
       return await _apiServices.postApi(AppUrl.toggleLike(contentId), {});

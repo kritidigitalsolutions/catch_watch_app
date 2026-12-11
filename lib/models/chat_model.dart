@@ -29,6 +29,11 @@ class ConversationModel {
   bool? isBlockedByMe;
   bool? isBlockedByPartner;
   bool? isBlocked;
+  bool? canChat;
+  String? chatStatus;
+  bool? isFollowing;
+  bool? followsYou;
+  bool? isMutual;
   String? createdAt;
   String? updatedAt;
 
@@ -39,6 +44,11 @@ class ConversationModel {
     this.lastMessageAt,
     this.unreadCount,
     this.isPinned,
+    this.canChat,
+    this.chatStatus,
+    this.isFollowing,
+    this.followsYou,
+    this.isMutual,
     this.createdAt,
     this.updatedAt,
   });
@@ -53,6 +63,11 @@ class ConversationModel {
     isBlockedByMe = json['isBlockedByMe'];
     isBlockedByPartner = json['isBlockedByPartner'];
     isBlocked = json['isBlocked'];
+    canChat = json['canChat'] ?? (isBlocked != true);
+    chatStatus = json['chatStatus'];
+    isFollowing = json['isFollowing'];
+    followsYou = json['followsYou'];
+    isMutual = json['isMutual'];
     createdAt = json['createdAt'];
     updatedAt = json['updatedAt'];
   }

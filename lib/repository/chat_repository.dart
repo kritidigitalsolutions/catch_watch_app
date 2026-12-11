@@ -182,9 +182,18 @@ class ChatRepository {
     }
   }
 
+  Future<dynamic> checkCanChat(String userId) async {
+    try {
+      dynamic response = await _apiService.getApi(AppUrl.canChat(userId));
+      return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   Future<dynamic> blockUser(String userId) async {
     try {
-      dynamic response = await _apiService.postApi(AppUrl.blockChatUser(userId), {});
+      dynamic response = await _apiService.postApi(AppUrl.blockUser(userId), {});
       return response;
     } catch (e) {
       rethrow;
@@ -193,7 +202,7 @@ class ChatRepository {
 
   Future<dynamic> unblockUser(String userId) async {
     try {
-      dynamic response = await _apiService.deleteApi(AppUrl.unblockChatUser(userId), {});
+      dynamic response = await _apiService.postApi(AppUrl.unblockUser(userId), {});
       return response;
     } catch (e) {
       rethrow;
@@ -302,4 +311,3 @@ class ChatRepository {
     }
   }
 }
-

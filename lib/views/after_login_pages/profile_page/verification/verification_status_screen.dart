@@ -1,6 +1,9 @@
+import 'package:catch_watch/models/verification_model.dart';
 import 'package:catch_watch/res/app_colors.dart';
 import 'package:catch_watch/utils/text_style.dart';
 import 'package:catch_watch/view_model/after_login_provider/verification_provider.dart';
+import 'package:catch_watch/views/after_login_pages/profile_page/verification/verification_plans_screen.dart';
+import 'package:catch_watch/views/after_login_pages/profile_page/verification/verified_status_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'verification_form_screen.dart';
@@ -14,6 +17,8 @@ class VerificationStatusScreen extends StatelessWidget {
     final app = provider.currentApplication;
 
     if (app == null) return const SizedBox();
+
+    final status = (app.status ?? 'pending').toLowerCase();
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -29,15 +34,17 @@ class VerificationStatusScreen extends StatelessWidget {
         child: Column(
           children: [
             const SizedBox(height: 20),
-            _buildStatusCard(app.status ?? 'pending'),
+            _buildStatusCard(app),
             const SizedBox(height: 32),
             _buildInfoRow('Full Name', app.fullName ?? '-'),
             _buildInfoRow('ID Type', app.governmentIdType ?? '-'),
-            _buildInfoRow('Plan', app.plan?.name ?? '-'),
+            _buildInfoRow('Plan', app.plan?.name ?? 'Verified Plan'),
             _buildInfoRow('Applied On', _formatDate(app.createdAt)),
+            if (app.updatedAt != null)
+              _buildInfoRow('Last Updated', _formatDate(app.updatedAt)),
             const SizedBox(height: 40),
             
-            if (app.status == 'pending') ...[
+            if (status == 'pending') ...[
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -75,53 +82,99 @@ class VerificationStatusScreen extends StatelessWidget {
                   child: Text('Cancel Request', style: text14(color: AppColors.error, fontWeight: FontWeight.bold)),
                 ),
               ),
+            ] else if (status == 'expired') ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const VerificationPlansScreen(),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text('Get New Orange Tick Plan', style: text14(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ] else if (status == 'approved') ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const VerifiedStatusScreen(),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text('View Active Benefits', style: text14(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ] else if (status == 'rejected') ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const VerificationPlansScreen(),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text('Choose a Plan & Apply Again', style: text14(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ),
             ],
-            
-            if (app.status == 'approved')
-              Text(
-                'Congratulations! You are now a verified user.',
-                textAlign: TextAlign.center,
-                style: text14(color: Colors.green, fontWeight: FontWeight.bold),
-              ),
-              
-            if (app.status == 'rejected')
-              Column(
-                children: [
-                  Text(
-                    'Your application was rejected.',
-                    style: text14(color: AppColors.error, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Please contact support for more information.',
-                    style: text12(color: AppColors.grey600),
-                  ),
-                ],
-              ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildStatusCard(String status) {
+  Widget _buildStatusCard(VerificationApplication app) {
     Color color;
     IconData icon;
     String title;
     String message;
 
-    switch (status.toLowerCase()) {
+    final status = (app.status ?? 'pending').toLowerCase();
+
+    switch (status) {
       case 'approved':
         color = Colors.green;
         icon = Icons.verified_rounded;
         title = 'Approved';
         message = 'Your profile is now verified.';
         break;
+      case 'expired':
+        color = Colors.deepOrange;
+        icon = Icons.event_busy_rounded;
+        title = 'Expired';
+        message = app.adminRemark ?? 'Your Orange Tick plan has expired. Please choose a new plan to renew.';
+        break;
       case 'rejected':
         color = AppColors.error;
         icon = Icons.error_outline_rounded;
         title = 'Rejected';
-        message = 'Your verification request was not approved.';
+        message = app.adminRemark ?? 'Your verification request was not approved.';
         break;
       case 'pending':
       default:
